@@ -299,15 +299,24 @@ Use existing app-server PROCESS and BUFFER."
     (agent-shell-codex--wait-response process buffer request-id)))
 
 (defun agent-shell-codex--quota-window (window)
-  "Format a quota WINDOW with its actual duration and remaining percentage."
+  "Format a quota WINDOW with its duration, remaining percentage and reset time."
   (when (and (listp window) (numberp (alist-get 'usedPercent window)))
     (let* ((minutes (alist-get 'windowDurationMins window))
            (label (cond ((not (numberp minutes)) "quota")
                         ((= minutes 10080) "weekly")
                         ((zerop (% minutes 60)) (format "%gh" (/ minutes 60.0)))
                         (t (format "%gm" minutes)))))
-      (format "%s %.0f%% left" label
-              (max 0 (min 100 (- 100 (alist-get 'usedPercent window))))))))
+      (concat
+       (format "%s %.0f%% left" label
+               (max 0 (min 100 (- 100 (alist-get 'usedPercent window)))))
+       (when-let* ((reset (alist-get 'resetsAt window))
+                   ((numberp reset))
+                   (seconds (max 0 (- reset (float-time)))))
+         (format " (resets in %s)"
+                 (format-seconds (cond ((>= seconds 86400) "%dd")
+                                       ((>= seconds 3600) "%hh")
+                                       (t "%mm"))
+                                 seconds)))))))
 
 (defun agent-shell-codex--quota-indicator ()
   "Return the CLI account quota for a Codex header when enabled."
